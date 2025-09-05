@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <title>Sheen Stulcha</title>
+  <style>
+    body { margin: 0; overflow: hidden; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.152.0/build/three.module.js';
+    import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.152.0/examples/jsm/loaders/GLTFLoader.js';
+    import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.152.0/examples/jsm/loaders/RGBELoader.js';
+
+    let scene, camera, renderer, model;
+
+    init();
+    animate();
+
+    function init() {
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera( 75, window.innerWidth / window.innerHeight, 0.1, 1000 );
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      // HDR yorug'lik manbaini yuklash
+      new RGBELoader().setDataType(THREE.UnsignedByteType).load('https://cdn.jsdelivr.net/npm/three@0.152.0/examples/textures/equirectangular/royal_esplanade_1k.hdr', function (texture) {
+        texture.mapping = THREE.EquirectangularReflectionMapping;
+        scene.background = texture;
+        scene.environment = texture;
+      });
+
+      // Modelni yuklash
+      const loader = new GLTFLoader();
+      loader.load('https://cdn.jsdelivr.net/npm/three@0.152.0/examples/models/gltf/SheenChair.glb', function (gltf) {
+        model = gltf.scene;
+        scene.add(model);
+        model.position.set(0, -1, 0);
+        camera.position.z = 5;
+      });
+
+      // Yorug'lik manbaini qo'shish
+      const light = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
+      scene.add(light);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (model) {
+        model.rotation.y += 0.01;
+      }
+      renderer.render(scene, camera);
+    }
+  </script>
+</body>
+</html>

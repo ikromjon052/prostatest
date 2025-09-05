@@ -1,0 +1,669 @@
+  <!doctype html>
+  <html lang="uz">
+  <head>
+    <meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+
+    <title>Mini 3D — Roblox Noob kichikroq model</title>
+    <style>
+      html,body{height:100%;margin:0;background:#061226;overflow:hidden;font-family:Inter,system-ui,Arial}
+      #info{position:fixed;left:12px;top:12px;color:#fff;background:rgba(0,0,0,0.25);padding:8px 12px;border-radius:8px;font-size:13px}
+      #startBtn{display:inline-block;margin-left:8px;padding:6px 10px;border-radius:6px;background:#0ea5a4;color:#022;cursor:pointer}
+      canvas{display:block}
+      #mobile-controls {
+  position: fixed;
+  bottom: 10px;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 5%;
+  z-index: 10;
+  pointer-events: none; /* faqat tugmalarda ishlasin */
+}
+
+#mobile-controls .left-controls,
+#mobile-controls .right-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+#mobile-controls button {
+  width: 60px;
+  height: 60px;
+  font-size: 22px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(0,0,0,0.6);
+  color: white;
+  touch-action: none;
+  user-select: none;
+}
+#joystick-container {
+  position: fixed;
+  bottom: 20px;
+  left: 20px;
+  width: 120px;
+  height: 120px;
+  z-index: 20;
+  touch-action: none;
+}
+
+#joystick-base {
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid #aaa;
+  border-radius: 50%;
+  position: relative;
+}
+
+#joystick-stick {
+  width: 50px;
+  height: 50px;
+  background: rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  position: absolute;
+  left: 35px;
+  top: 35px;
+  transition: 0.05s linear;
+}
+ #hotbar {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    background: rgba(0,0,0,0.5);
+    padding: 10px 20px;
+    border-radius: 12px;
+  }
+  .slot {
+    width: 50px;
+    height: 50px;
+    background: #222;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    color: white;
+    font-size: 28px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    user-select: none;
+    cursor: pointer;
+  }
+  .slot.selected {
+    border-color: #0ea5a4;
+    background: #0ea5a4;
+  }
+    </style>
+  </head>
+  <body>
+<div id="hotbar">
+  <div class="slot selected" data-index="0">🍎</div>
+  <div class="slot" data-index="1">⚔️</div>
+  <div class="slot" data-index="2">🪓</div>
+  <div class="slot" data-index="3">🔥</div>
+  <div class="slot" data-index="4">💎</div>
+</div>
+   <div id="joystick-container">
+  <div id="joystick-base">
+    <div id="joystick-stick"></div>
+  </div>
+</div>
+    <script type="module">
+      import * as THREE from 'https://unpkg.com/three@0.152.2/build/three.module.js';
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x87ceeb);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      // Player uchun Noob personajini yaratamiz (tortburchaklar orqali)
+      const player = new THREE.Object3D();
+      player.position.set(0, 5, 0);
+      scene.add(player);
+
+      // Bosh (sariq) 2x2x2 blok (Robloxda 2x2x2 studs)
+      const headGeo = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+      const headMat = new THREE.MeshStandardMaterial({ color: 0xffff00 });
+      const head = new THREE.Mesh(headGeo, headMat);
+      head.position.y = 1.55;
+      player.add(head);
+
+      // Yuz chizigi (png texture)
+    const faceTexture = new THREE.TextureLoader().load('yuz.jpg');
+
+  const faceMat = new THREE.MeshBasicMaterial({ map: faceTexture, transparent: true, side: THREE.DoubleSide });
+  const faceGeo = new THREE.PlaneGeometry(0.4, 0.4);
+  const faceMesh = new THREE.Mesh(faceGeo, faceMat);
+  faceMesh.position.set(0, 1.55, - 0.01);
+  player.add(faceMesh);
+
+
+      // Tana (ko'k) 2x3x1 blok
+      const bodyGeo = new THREE.BoxGeometry(0.7, 0.7, 0.3);
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0000ff });
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = 1.0;
+      player.add(body);
+
+  // Qo‘l va oyoqlar uchun yordamchi funksiya
+  function createLimb(geo, mat, x, y, meshYOffset=0.35) {
+    const pivot = new THREE.Object3D();
+    pivot.position.set(x, y, 0);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.y = -meshYOffset; // pivotdan pastga suramiz
+    pivot.add(mesh);
+    player.add(pivot);
+    return pivot;
+  }
+
+  // Qo'llar
+  const armGeo = new THREE.BoxGeometry(0.3, 0.7, 0.3);
+  const armMat = new THREE.MeshStandardMaterial({ color: 0xffff00 });
+  const leftArm = createLimb(armGeo, armMat, -0.5, 1.3);
+  const rightArm = createLimb(armGeo, armMat, 0.5, 1.3);
+
+  // Oyoqlar
+  const legGeo = new THREE.BoxGeometry(0.34, 0.56, 0.3);
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x00ff00 });
+  const leftLeg = createLimb(legGeo, legMat, -0.2, 0.75, 0.28);
+  const rightLeg = createLimb(legGeo, legMat, 0.2, 0.75, 0.28);
+
+
+      const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+
+      let camDistance = 3.5;  // boshlang'ich kamera masofasi
+      let yaw = 0;
+      let pitch = 15 * Math.PI / 180;
+
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.8);
+      hemi.position.set(0, 50, 0);
+      scene.add(hemi);
+
+      const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+      dir.position.set(-5, 10, 4);
+      scene.add(dir);
+
+      const groundGeo = new THREE.PlaneGeometry(200, 200);
+      const groundMat = new THREE.MeshStandardMaterial({ color: 0x2ecc71 });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const grid = new THREE.GridHelper(200, 200, 0x000000, 0x0b3a20);
+      grid.material.opacity = 0.08;
+      grid.material.transparent = true;
+      scene.add(grid);
+
+      // Tortburchak platforma (4x0.5x4 blok)
+  const platformGeo = new THREE.BoxGeometry(4, 0.5, 4);
+  const platformMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa });
+  const platform = new THREE.Mesh(platformGeo, platformMat);
+  platform.position.set(6, 0.25, -6); // yerdan 0.25 balandlikda
+  scene.add(platform);
+
+  // Platforma ustida kubchalar
+  const cubeGeo = new THREE.BoxGeometry(1, 1, 1);
+  const cubeMat = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+
+  // Geometriya
+  const CubeGeo = new THREE.BoxGeometry(1, 1, 1);
+
+  // Texture yuklash
+  const TextureLoader = new THREE.TextureLoader();
+  TextureLoader.load('https://threejs.org/examples/textures/crate.gif', function (CrateTexture) {
+
+    const CubeMat = new THREE.MeshStandardMaterial({ map: CrateTexture });
+
+    // 3x3 kublar gridini joylash
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        const Cube = new THREE.Mesh(CubeGeo, CubeMat);
+        Cube.position.set(6 + i * 1.2, 1, -6 + j * 1.2);
+        scene.add(Cube);
+      }
+    }
+  });
+
+ const longGeo = new THREE.BoxGeometry(50, 10, 1); // old va orqa devorlar
+const shortGeo = new THREE.BoxGeometry(1, 10, 40); // yon devor
+
+const textureLoader = new THREE.TextureLoader();
+textureLoader.load('https://threejs.org/examples/textures/brick_diffuse.jpg', function (brickTex) {
+  brickTex.wrapS = THREE.RepeatWrapping;
+  brickTex.wrapT = THREE.RepeatWrapping;
+  brickTex.repeat.set(4, 0.9);
+
+  const brickMat = new THREE.MeshStandardMaterial({ map: brickTex });
+
+  // 1-chi devor (old devor)
+  const wall1 = new THREE.Mesh(longGeo, brickMat);
+  wall1.position.set(0, 1, -20);
+  scene.add(wall1);
+  walls.push(wall1);
+
+  // 2-chi devor (orqa devor)
+  const wall2 = new THREE.Mesh(longGeo, brickMat);
+  wall2.position.set(0, 1, 20);
+  scene.add(wall2);
+  walls.push(wall2);
+
+  // 3-chi devor (chap yon devor)
+  const wall3 = new THREE.Mesh(shortGeo, brickMat);
+  wall3.position.set(-25, 1, 0); // chap tomonda, x = -25
+  scene.add(wall3);
+  walls.push(wall3);
+
+  // 4-chi devor (o‘ng yon devor)
+  const wall4 = new THREE.Mesh(shortGeo, brickMat);
+  wall4.position.set(25, 1, 0); // o‘ng tomonda, x = 25
+  scene.add(wall4);
+  walls.push(wall4);
+
+
+});
+  
+ 
+      const walls = [];
+
+    // UY QURISH
+function createHouse(x, y, z) {
+  const textureLoader = new THREE.TextureLoader();
+
+  const wallTexture = textureLoader.load('https://threejs.org/examples/textures/brick_diffuse.jpg');
+  const wallMat = new THREE.MeshStandardMaterial({ map: wallTexture });
+
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b0000 });
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x654321 });
+  const windowMat = new THREE.MeshStandardMaterial({ color: 0x87ceeb }); // ko‘k deraza
+
+  // === DEWORLAR ===
+  const frontWall = new THREE.Mesh(new THREE.BoxGeometry(6, 3.5, 0.2), wallMat);
+  frontWall.position.set(x, y + 1.75, z - 3);
+  scene.add(frontWall);
+  walls.push(frontWall);
+
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.5, 6), wallMat);
+  leftWall.position.set(x - 3, y + 1.75, z);
+  scene.add(leftWall);
+  walls.push(leftWall);
+ 
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.5, 6), wallMat);
+  rightWall.position.set(x + 3, y + 1.75, z);
+  scene.add(rightWall);
+  walls.push(rightWall);
+
+
+  // === TOM ===
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.5, 2.5, 4), roofMat);
+  roof.position.set(x, y + 4.5, z);
+  roof.rotation.y = Math.PI / 4;
+  scene.add(roof);
+  walls.push(roof);
+  
+}
+
+createHouse(0, 0, -12);
+
+
+
+      const keys = { forward:false, backward:false, left:false, right:false, sprint:false };
+      const velocity = new THREE.Vector3();
+      const moveSpeed = 4;
+
+    window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'w') keys.forward = true;
+    if (k === 's') keys.backward = true;
+    if (k === 'a') keys.left = true;
+    if (k === 'd') keys.right = true;
+    if (e.key === 'Shift') keys.sprint = true;
+    if (e.code === 'Space') { velocity.y = 6; }
+
+    // E tugmasi uchun kodni shu yerga qo'shish kerak:
+    if (k === 'e') {
+      if (!inCar && isNearCar()) {
+        inCar = true;
+        player.visible = false;
+        velocity.set(0, 0, 0);
+        console.log('Mashinaga otirildi');
+      } else if (inCar) {
+        inCar = false;
+        player.position.set(carBody.position.x + 3, 0.75, carBody.position.z);
+        player.visible = true;
+        velocity.set(0, 0, 0);
+        console.log('Mashinadan tushildi');
+      }
+    }
+  });
+
+      window.addEventListener('keyup', (e) => {
+        const k = e.key.toLowerCase();
+        if (k === 'w') keys.forward = false;
+        if (k === 's') keys.backward = false;
+        if (k === 'a') keys.left = false;
+        if (k === 'd') keys.right = false;
+        if (e.key === 'Shift') keys.sprint = false;
+      });
+
+      let pointerLocked = false;
+      const dom = renderer.domElement;
+      dom.addEventListener('click', ()=>{ dom.requestPointerLock?.(); });
+      document.addEventListener('pointerlockchange', () => { pointerLocked = (document.pointerLockElement === dom); });
+
+      document.addEventListener('mousemove', (e) => {
+        if (!pointerLocked) return;
+        const movementX = e.movementX || 0;
+        const movementY = e.movementY || 0;
+        yaw -= movementX * 0.0025;
+        pitch -= movementY * 0.0025;
+        const limit = Math.PI/2 - 0.1;
+        pitch = Math.max(-limit, Math.min(limit, pitch));
+      });
+
+      // Scroll wheel bilan kamerani zoom qilish
+      window.addEventListener('wheel', (event) => {
+        camDistance += event.deltaY * 0.005; // zoom tezligini sozlash mumkin
+        camDistance = Math.min(Math.max(camDistance, 1.5), 7); // minimal va maksimal zoom masofasi
+      });
+
+      window.addEventListener('resize', onWindowResize);
+      function onWindowResize(){
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+
+      const clock = new THREE.Clock();
+
+  // ... oldingi kodlar ...
+
+function animate() {
+  const dt = Math.min(0.1, clock.getDelta());
+
+  const speed = moveSpeed * (keys.sprint ? 2 : 1);
+  const forward = (keys.backward ? 1 : 0) - (keys.forward ? 1 : 0);
+  const strafe = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+
+  // Yo'nalish (yaw va pitch bilan)
+  const dir = new THREE.Vector3(
+    Math.sin(yaw) * Math.cos(pitch),
+    0,
+    Math.cos(yaw) * Math.cos(pitch)
+  );
+
+  const move = new THREE.Vector3();
+  move.addScaledVector(dir, -forward);
+
+  const rightVec = new THREE.Vector3();
+  rightVec.crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize();
+  move.addScaledVector(rightVec, strafe);
+
+  if (move.lengthSq() > 0) move.normalize();
+
+  const oldPos = player.position.clone();
+  player.position.addScaledVector(move, speed * dt);
+
+  velocity.y -= 20 * dt;
+  player.position.y += velocity.y * dt;
+
+  if (player.position.y < 0.75) {
+    velocity.y = 0;
+    player.position.y = 0.75;
+  }
+
+  const playerBox = new THREE.Box3(
+    new THREE.Vector3(player.position.x - 0.3, player.position.y, player.position.z - 0.3),
+    new THREE.Vector3(player.position.x + 0.3, player.position.y + 1.8, player.position.z + 0.3)
+  );
+
+  for (const wall of walls) {
+    const wallBox = new THREE.Box3().setFromObject(wall);
+    if (playerBox.intersectsBox(wallBox)) {
+      player.position.x = oldPos.x;
+      player.position.z = oldPos.z;
+      break;
+    }
+  }
+
+  // Yurish animatsiyasi
+  if (!animate.walkTime) animate.walkTime = 0;
+  if (move.lengthSq() > 0) {
+    animate.walkTime += dt * 8;
+    leftArm.rotation.x = Math.sin(animate.walkTime) * 0.8;
+    rightArm.rotation.x = -Math.sin(animate.walkTime) * 0.8;
+  } else {
+    leftArm.rotation.x *= 0.8;
+    rightArm.rotation.x *= 0.8;
+  }
+
+  // Sakraganda qo'llar ko'tarilsin
+  if (player.position.y > 0.8) {
+    leftArm.rotation.x += 0.3;
+    rightArm.rotation.x += 0.3;
+  }
+
+  // Kamera pozitsiyasi
+  camera.position.set(
+    player.position.x,
+    player.position.y + 1.6,
+    player.position.z
+  );
+
+  // Kamera qarash yo'nalishi (yaw va pitch bilan)
+  const lookDirection = new THREE.Vector3(
+    Math.sin(yaw) * Math.cos(pitch),
+    Math.sin(pitch),
+    Math.cos(yaw) * Math.cos(pitch)
+  );
+
+  const lookAtPos = new THREE.Vector3().copy(camera.position).add(lookDirection);
+  camera.lookAt(lookAtPos);
+
+  // Player modelini boshqarish
+  player.visible = true;
+  leftArm.visible = true;
+  rightArm.visible = true;
+
+  for (const part of player.children) {
+    if (part !== leftArm && part !== rightArm) {
+      part.visible = true;
+    }
+  }
+
+  player.rotation.y = yaw + Math.PI;
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+
+
+
+
+
+      animate();
+function addTouchButton(id, key) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (key === 'space') velocity.y = 6;
+    else if (key === 'e') {
+      if (!inCar && isNearCar()) {
+        inCar = true;
+        player.visible = false;
+        velocity.set(0, 0, 0);
+      } else if (inCar) {
+        inCar = false;
+        player.position.set(carBody.position.x + 3, 0.75, carBody.position.z);
+        player.visible = true;
+        velocity.set(0, 0, 0);
+      }
+    } else {
+      keys[key] = true;
+    }
+  });
+
+  btn.addEventListener('touchend', e => {
+    e.preventDefault();
+    if (key !== 'space' && key !== 'e') {
+      keys[key] = false;
+    }
+  });
+}
+
+addTouchButton('left', 'left');
+addTouchButton('right', 'right');
+addTouchButton('forward', 'forward');
+addTouchButton('backward', 'backward');
+addTouchButton('jump', 'space');
+addTouchButton('sprint', 'sprint');
+addTouchButton('action', 'e');
+
+const joystickContainer = document.getElementById('joystick-container');
+const stick = document.getElementById('joystick-stick');
+
+let dragging = false;
+let joyCenter = { x: 0, y: 0 };
+let joyOffset = { x: 0, y: 0 };
+let joystickIntensity = 0;
+
+let isTouching = false;
+let lastTouchX = 0;
+let lastTouchY = 0;
+
+document.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) { // faqat bitta barmoq
+    isTouching = true;
+    lastTouchX = e.touches[0].clientX;
+    lastTouchY = e.touches[0].clientY;
+  }
+});
+
+// Umumiy kamera uchun touchmove faqat joystick tashqarisida
+document.addEventListener('touchmove', (e) => {
+  // Agar joystick ustida touch bo'lsa, return qilamiz
+  if (dragging) return;
+
+  if (!isTouching || e.touches.length !== 1) return;
+
+  const touch = e.touches[0];
+  const movementX = touch.clientX - lastTouchX;
+  const movementY = touch.clientY - lastTouchY;
+
+  lastTouchX = touch.clientX;
+  lastTouchY = touch.clientY;
+
+  const sensitivity = 0.005;
+
+  yaw -= movementX * sensitivity;
+  pitch -= movementY * sensitivity;
+
+  const limit = Math.PI / 2 - 0.1;
+  pitch = Math.max(-limit, Math.min(limit, pitch));
+});
+
+document.addEventListener('touchend', (e) => {
+  if (e.touches.length === 0) {
+    isTouching = false;
+  }
+});
+
+document.addEventListener('touchcancel', () => {
+  isTouching = false;
+});
+
+// === JOYSTICK TOUCH ===
+joystickContainer.addEventListener('touchstart', (e) => {
+  dragging = true;
+  const rect = joystickContainer.getBoundingClientRect();
+  joyCenter = {
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2
+  };
+});
+
+joystickContainer.addEventListener('touchmove', (e) => {
+  if (!dragging) return;
+
+  const touch = e.touches[0];
+  const dx = touch.clientX - joyCenter.x;
+  const dy = touch.clientY - joyCenter.y;
+
+  const maxDist = 40;
+  const dist = Math.min(Math.sqrt(dx * dx + dy * dy), maxDist);
+  const angle = Math.atan2(dy, dx);
+
+  const offsetX = Math.cos(angle) * dist;
+  const offsetY = Math.sin(angle) * dist;
+
+  joyOffset = {
+    x: offsetX / maxDist,
+    y: offsetY / maxDist
+  };
+
+  stick.style.left = `${35 + offsetX}px`;
+  stick.style.top = `${35 + offsetY}px`;
+
+  joystickIntensity = dist / maxDist;
+
+  // Bu yerda keys qiymatlarini joystick harakatiga moslab berish kerak:
+  keys.forward = joyOffset.y < -0.3 ? true : false;
+  keys.backward = joyOffset.y > 0.3 ? true : false;
+  keys.left = joyOffset.x < -0.3 ? true : false;
+  keys.right = joyOffset.x > 0.3 ? true : false;
+
+  e.preventDefault();
+});
+
+
+joystickContainer.addEventListener('touchend', () => {
+  dragging = false;
+  joyOffset = { x: 0, y: 0 };
+  joystickIntensity = 0;
+
+  stick.style.left = '35px';
+  stick.style.top = '35px';
+
+  keys.forward = false;
+  keys.backward = false;
+  keys.left = false;
+  keys.right = false;
+});
+
+const slots = document.querySelectorAll('#hotbar .slot');
+let selectedIndex = 0;
+
+function selectSlot(index) {
+  if (index < 0 || index >= slots.length) return;
+  slots[selectedIndex].classList.remove('selected');
+  selectedIndex = index;
+  slots[selectedIndex].classList.add('selected');
+  
+  // Bu yerda siz o'yindagi tanlangan itemga bog'liq xatti-harakatlarni yozishingiz mumkin
+  console.log('Selected item:', slots[selectedIndex].textContent);
+}
+
+window.addEventListener('keydown', (e) => {
+  const keyNum = parseInt(e.key);
+  if (keyNum >= 1 && keyNum <= 5) {
+    selectSlot(keyNum - 1);
+  }
+});
+
+slots.forEach((slot, idx) => {
+  slot.addEventListener('click', () => selectSlot(idx));
+});
+
+    </script>
+  </body>
+  </html>
